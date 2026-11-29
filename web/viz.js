@@ -198,17 +198,27 @@
   }
 
   function aurora(ctx, o) {
-    const b = o.band, n = 90;
-    [[o.pal.c3, 0.55, 1.15, 0.9], [o.pal.c1, 0.7, 0.95, 1.7], [o.pal.c2, 0.85, 0.7, 2.6]].forEach(([col, a, amp, ph]) => {
-      const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-      g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = g; ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(b.x, b.y + b.h);
+    const b = o.band, n = 120, big = b.w > 400;
+    const layers = [[o.pal.c3, 0.55, 1.25, 0.9], [o.pal.c1, 0.7, 1.0, 1.7], [o.pal.c2, 0.85, 0.75, 2.6]];
+    layers.forEach(([col, a, amp, ph]) => {
+      const pts = [];
       for (let i = 0; i <= n; i++) {
-        const f = i / n, env = Math.pow(Math.sin(f * Math.PI), 1.4);
-        const v = sample(spread(Math.abs(f - 0.5) * 2)) * 0.8 + 0.1 * Math.sin(o.t * 0.9 + f * 7 + ph);
-        ctx.lineTo(b.x + f * b.w, b.y + b.h - Math.max(0, v) * b.h * amp * env);
+        const f = i / n, env = Math.pow(Math.sin(f * Math.PI), 1.2);
+        const v = sample(spread(Math.abs(f - 0.5) * 2)) * 0.85 + 0.12 + 0.08 * Math.sin(o.t * 0.9 + f * 7 + ph);
+        pts.push([b.x + f * b.w, b.y + b.h - Math.max(0, v) * b.h * amp * env]);
       }
+      // voile coloré
+      const g = ctx.createLinearGradient(0, b.y - b.h * 0.2, 0, b.y + b.h);
+      g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.globalAlpha = a * 0.75; ctx.beginPath(); ctx.moveTo(b.x, b.y + b.h);
+      pts.forEach(([x, y]) => ctx.lineTo(x, y));
       ctx.lineTo(b.x + b.w, b.y + b.h); ctx.closePath(); ctx.fill();
+      // crête lumineuse
+      ctx.strokeStyle = col; ctx.lineJoin = "round";
+      [[big ? 7 : 4, 0.25], [big ? 2.2 : 1.4, 1]].forEach(([lw, al]) => {
+        ctx.globalAlpha = a * al; ctx.lineWidth = lw; ctx.beginPath();
+        pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+      });
     });
     ctx.globalAlpha = 1;
   }
