@@ -8,3 +8,7 @@ lyrics/*
 # divers
 *.log
 _*.py
+# compilation (builder.bat)
+build/
+dist/
+*.spec

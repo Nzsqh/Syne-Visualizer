@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Syne Visualizer</title>
@@ -18,6 +18,10 @@
   .brand { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 800; font-size: 15px; letter-spacing: .02em; flex: 1; }
   .brand b { background: linear-gradient(90deg, var(--c1), var(--c2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .brand span { color: var(--mute); font-weight: 500; margin-left: 4px; }
+  .langsw { display: flex; gap: 2px; background: rgba(0,0,0,.35); border-radius: 8px; padding: 3px; margin-right: 8px; }
+  .langsw button { border: 0; background: none; color: var(--mute); font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: .04em;
+    padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+  .langsw button.on { background: rgba(255,255,255,.14); color: #fff; }
   .winbtn { width: 38px; height: 30px; border: 0; background: none; color: rgba(255,255,255,.6); border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
   .winbtn:hover { background: rgba(255,255,255,.08); color: #fff; }
   .winbtn.close:hover { background: #e5484d; }
@@ -87,79 +91,81 @@
 <div class="app">
   <div class="bar pywebview-drag-region">
     <div class="brand"><b>SYNE</b><span>Visualizer</span></div>
-    <button class="winbtn" onclick="post('/api/minimize')" title="Réduire"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.3"/></svg></button>
-    <button class="winbtn close" onclick="post('/api/hide')" title="Fermer (Syne reste actif)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg></button>
+    <div class="langsw" data-i18n-title="lang_title"><button data-lang="en">EN</button><button data-lang="fr">FR</button></div>
+    <button class="winbtn" onclick="post('/api/minimize')" data-i18n-title="minimize"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.3"/></svg></button>
+    <button class="winbtn close" onclick="post('/api/hide')" data-i18n-title="close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg></button>
   </div>
   <div class="main">
     <aside class="now">
-      <div class="art"><img id="cover" alt=""><span id="noart">Rien ne joue</span></div>
-      <div class="meta"><div class="t" id="title">—</div><div class="a" id="artist">Lance une musique sur Spotify</div></div>
+      <div class="art"><img id="cover" alt=""><span id="noart" data-i18n="nothing"></span></div>
+      <div class="meta"><div class="t" id="title">—</div><div class="a" id="artist"></div></div>
       <div class="prog"><span id="t0">0:00</span><div class="track" id="track"><div class="fill" id="fill"></div></div><span id="t1">0:00</span></div>
       <div class="ctrl">
-        <button class="ib" onclick="cmd('prev')" title="Précédent"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-        <button class="ib play" id="play" onclick="cmd('toggle')" title="Lecture / pause"></button>
-        <button class="ib" onclick="cmd('next')" title="Suivant"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <button class="ib" onclick="cmd('prev')" data-i18n-title="prev"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="ib play" id="play" onclick="cmd('toggle')" data-i18n-title="playpause"></button>
+        <button class="ib" onclick="cmd('next')" data-i18n-title="next"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       </div>
-      <div class="chips"><div class="chip" id="chipAudio"><i></i>Audio</div><div class="chip" id="chipLyr"><i></i>Paroles</div><div class="chip" id="chipLearn"><i></i>Synchro</div></div>
+      <div class="chips"><div class="chip" id="chipAudio"><i></i>Audio</div><div class="chip" id="chipLyr"><i></i>…</div><div class="chip" id="chipLearn"><i></i>…</div></div>
     </aside>
 
     <section class="settings">
-      <h3>Style</h3>
-      <div class="hint">Choisis un look. Chaque tuile réagit à ce qui joue en ce moment.</div>
+      <h3 data-i18n="style"></h3>
+      <div class="hint" data-i18n="style_hint"></div>
       <div class="tiles" id="tiles"></div>
 
-      <h3>Placement</h3>
-      <div class="row"><label>Position du visualiseur</label>
-        <div class="seg" data-key="viz_pos"><button data-v="left">Gauche</button><button data-v="center">Centre</button><button data-v="right">Droite</button></div></div>
-      <div class="row"><label>Taille</label><input type="range" min="0.6" max="1.6" step="0.05" data-key="viz_size"></div>
-      <div class="row"><label>Titre et progression sous la pochette</label><div class="sw" data-key="show_info"></div></div>
+      <h3 data-i18n="placement"></h3>
+      <div class="row"><label data-i18n="viz_pos"></label>
+        <div class="seg" data-key="viz_pos"><button data-v="left" data-i18n="left"></button><button data-v="center" data-i18n="center"></button><button data-v="right" data-i18n="right"></button></div></div>
+      <div class="row"><label data-i18n="size"></label><input type="range" min="0.6" max="1.6" step="0.05" data-key="viz_size"></div>
+      <div class="row"><label data-i18n="show_info"></label><div class="sw" data-key="show_info"></div></div>
 
-      <h3>Paroles</h3>
-      <div class="row"><label>Afficher les paroles synchronisées</label><div class="sw" data-key="lyrics"></div></div>
-      <div class="row"><label>Emplacement</label>
-        <div class="seg" data-key="lyrics_pos"><button data-v="auto">Auto</button><button data-v="left">Gauche</button><button data-v="right">Droite</button><button data-v="bottom">Bas</button></div></div>
-      <div class="row"><label>Remplissage mot par mot en dégradé<div class="sub">Les mots s'allument au fil de la ligne, aux couleurs de la pochette.</div></label><div class="sw" data-key="karaoke"></div></div>
-      <div class="row"><label>Taille du texte</label><input type="range" min="0.6" max="1.5" step="0.05" data-key="lyrics_size"></div>
-      <div class="row"><label>Apprendre la synchro exacte de chaque morceau<div class="sub">À la première écoute, Syne enregistre le son et cale chaque mot sur la voix. Dès l'écoute suivante, c'est parfait. Rien n'est gardé à part le minutage.</div></label><div class="sw" data-key="learn"></div></div>
-      <div class="row"><label>Latence de ta sortie audio<div class="sub">Voicemeeter, casque Bluetooth… Si les paroles arrivent toujours trop tôt, monte ce réglage. <span id="latVal"></span></div></label>
+      <h3 data-i18n="lyrics"></h3>
+      <div class="row"><label data-i18n="show_lyrics"></label><div class="sw" data-key="lyrics"></div></div>
+      <div class="row"><label data-i18n="lyrics_pos"></label>
+        <div class="seg" data-key="lyrics_pos"><button data-v="auto" data-i18n="auto"></button><button data-v="left" data-i18n="left"></button><button data-v="right" data-i18n="right"></button><button data-v="bottom" data-i18n="bottom"></button></div></div>
+      <div class="row"><label><span data-i18n="karaoke"></span><div class="sub" data-i18n="karaoke_sub"></div></label><div class="sw" data-key="karaoke"></div></div>
+      <div class="row"><label data-i18n="text_size"></label><input type="range" min="0.6" max="1.5" step="0.05" data-key="lyrics_size"></div>
+      <div class="row"><label><span data-i18n="learn"></span><div class="sub" data-i18n="learn_sub"></div></label><div class="sw" data-key="learn"></div></div>
+      <div class="row"><label><span data-i18n="latency"></span><div class="sub"><span data-i18n="latency_sub"></span> <span id="latVal"></span></div></label>
         <input type="range" min="0" max="1.5" step="0.05" data-key="lyrics_delay"></div>
-      <div class="row"><label>Calage automatique<div class="sub">Pendant l'écoute, appuie sur <b>Ctrl+Alt+S</b> pile quand tu entends une ligne commencer : le morceau se recale dessus.</div></label>
-        <button class="btn" onclick="post('/api/calibrate').then(poll)">Caler maintenant</button></div>
-      <div class="row"><label>Réglage fin pour ce morceau<div class="sub">Ctrl+Alt+Page préc./suiv. (ou pavé num. − / +), Ctrl+Alt+0 (pavé) pour revenir</div></label>
-        <div class="right"><button class="btn" onclick="nudge(-0.25)">Plus tôt</button><span class="val" id="delayVal">0,00 s</span>
-        <button class="btn" onclick="nudge(0.25)">Plus tard</button><button class="btn" onclick="nudge(null)" title="Revenir à l'origine">↺</button></div></div>
-      <div class="row"><label>Paroles introuvables ?<div class="sub">Dépose un fichier « Artiste - Titre.lrc » dans le dossier, puis recharge.</div></label>
-        <div class="right"><button class="btn" onclick="post('/api/lyrics/folder')">Ouvrir le dossier</button><button class="btn" onclick="post('/api/lyrics/reload')">Recharger</button></div></div>
+      <div class="row"><label><span data-i18n="calibrate"></span><div class="sub" data-i18n-html="calibrate_sub"></div></label>
+        <button class="btn" onclick="post('/api/calibrate').then(poll)" data-i18n="calibrate_btn"></button></div>
+      <div class="row"><label><span data-i18n="fine"></span><div class="sub" data-i18n="fine_sub"></div></label>
+        <div class="right"><button class="btn" onclick="nudge(-0.25)" data-i18n="earlier"></button><span class="val" id="delayVal">0.00 s</span>
+        <button class="btn" onclick="nudge(0.25)" data-i18n="later"></button><button class="btn" onclick="nudge(null)" data-i18n-title="reset">↺</button></div></div>
+      <div class="row"><label><span data-i18n="missing"></span><div class="sub" data-i18n="missing_sub"></div></label>
+        <div class="right"><button class="btn" onclick="post('/api/lyrics/folder')" data-i18n="open_folder"></button><button class="btn" onclick="post('/api/lyrics/reload')" data-i18n="reload"></button></div></div>
 
-      <h3>Traduction</h3>
-      <div class="row"><label>Traduire en français sous chaque ligne<div class="sub" id="trInfo">Les chansons déjà en français ne sont pas traduites.</div></label><div class="sw" data-key="translate"></div></div>
-      <div class="row"><label>Clé DeepL (facultatif)<div class="sub">Sans clé : MyMemory, environ 2-3 chansons par jour. Avec une clé DeepL API Free : meilleure qualité, 500 000 caractères par mois.</div></label>
-        <div class="right"><input type="password" id="deepl" placeholder="xxxxxxxx-…:fx" class="field"><button class="btn" onclick="post('/api/settings',{deepl_key:document.getElementById('deepl').value.trim()}).then(()=>{document.getElementById('deepl').value='';poll()})">Enregistrer</button></div></div>
+      <h3 data-i18n="translation"></h3>
+      <div class="row"><label><span data-i18n="translate"></span><div class="sub" id="trInfo"></div></label><div class="sw" data-key="translate"></div></div>
+      <div class="row"><label><span data-i18n="deepl"></span><div class="sub" data-i18n="deepl_sub"></div></label>
+        <div class="right"><input type="password" id="deepl" placeholder="xxxxxxxx-…:fx" class="field"><button class="btn" onclick="post('/api/settings',{deepl_key:document.getElementById('deepl').value.trim()}).then(()=>{document.getElementById('deepl').value='';poll()})" data-i18n="save"></button></div></div>
 
-      <h3>Couleur</h3>
-      <div class="row"><label>Teinte du visualiseur</label>
-        <div class="right"><div class="seg" data-key="accent"><button data-v="auto">Selon la pochette</button><button data-v="custom">Perso</button></div>
+      <h3 data-i18n="color"></h3>
+      <div class="row"><label data-i18n="tint"></label>
+        <div class="right"><div class="seg" data-key="accent"><button data-v="auto" data-i18n="from_cover"></button><button data-v="custom" data-i18n="custom"></button></div>
         <input type="color" id="color"></div></div>
 
-      <h3>Fond</h3>
-      <div class="row"><label>Fond d'écran</label>
-        <div class="right"><div class="seg" data-key="bg"><button data-v="cover">Pochette floutée</button><button data-v="custom">Image perso</button><button data-v="black">Noir</button></div></div></div>
-      <div class="row"><label>Ton image (jpg, png, gif, webp)</label>
-        <div class="right"><button class="btn" onclick="document.getElementById('file').click()">Choisir une image…</button>
+      <h3 data-i18n="background"></h3>
+      <div class="row"><label data-i18n="wallpaper"></label>
+        <div class="right"><div class="seg" data-key="bg"><button data-v="cover" data-i18n="blurred"></button><button data-v="custom" data-i18n="custom_img"></button><button data-v="black" data-i18n="black"></button></div></div></div>
+      <div class="row"><label data-i18n="your_img"></label>
+        <div class="right"><button class="btn" onclick="document.getElementById('file').click()" data-i18n="choose_img"></button>
         <input type="file" id="file" accept="image/*" hidden></div></div>
-      <div class="row"><label>Assombrir le fond</label><input type="range" min="0" max="0.85" step="0.05" data-key="dim"></div>
+      <div class="row"><label data-i18n="dim"></label><input type="range" min="0" max="0.85" step="0.05" data-key="dim"></div>
 
-      <h3>Réactivité</h3>
-      <div class="row"><label>Sensibilité du visualiseur</label><input type="range" min="0.5" max="2" step="0.05" data-key="sensitivity"></div>
+      <h3 data-i18n="reactivity"></h3>
+      <div class="row"><label data-i18n="sensitivity"></label><input type="range" min="0.5" max="2" step="0.05" data-key="sensitivity"></div>
 
-      <h3>Système</h3>
-      <div class="row"><label>Lancer Syne au démarrage de Windows</label><div class="sw" data-key="autostart"></div></div>
-      <div class="row"><label>Le fond d'écran a disparu ?</label><button class="btn" onclick="post('/api/reattach')">Replacer le fond d'écran</button></div>
-      <div class="row"><label>Fermer complètement Syne</label><button class="btn danger" onclick="post('/api/quit')">Quitter</button></div>
+      <h3 data-i18n="system"></h3>
+      <div class="row"><label data-i18n="autostart"></label><div class="sw" data-key="autostart"></div></div>
+      <div class="row"><label data-i18n="gone"></label><button class="btn" onclick="post('/api/reattach')" data-i18n="reattach"></button></div>
+      <div class="row"><label data-i18n="quit_label"></label><button class="btn danger" onclick="post('/api/quit')" data-i18n="quit"></button></div>
     </section>
   </div>
 </div>
 
+<script src="/i18n.js"></script>
 <script src="/viz.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -179,7 +185,7 @@ function set(key, v) {
 /* tuiles */
 const tiles = Syne.STYLES.map((st) => {
   const el = document.createElement("div"); el.className = "tile";
-  el.innerHTML = `<canvas></canvas><div class="n">${st.name}</div>`;
+  el.innerHTML = `<canvas></canvas><div class="n"></div>`;
   el.onclick = () => set("style", st.id);
   $("tiles").appendChild(el);
   return { st, el, cv: el.querySelector("canvas") };
@@ -203,7 +209,17 @@ $("track").onclick = (e) => {
 };
 
 const nudge = (delta) => post("/api/delay", { delta }).then(poll);
+let curLang = null;
+document.querySelectorAll(".langsw button").forEach((b) => b.onclick = () => set("lang", b.dataset.lang));
+function applyLang() {
+  const l = S.lang || "en";
+  if (l === curLang) return;
+  curLang = l; I18N.set(l); I18N.apply();
+  tiles.forEach((t) => t.el.querySelector(".n").textContent = I18N.styleName(t.st.id));
+  document.querySelectorAll(".langsw button").forEach((b) => b.classList.toggle("on", b.dataset.lang === l));
+}
 function render() {
+  applyLang();
   document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) =>
     b.classList.toggle("on", String(S[seg.dataset.key]) === b.dataset.v)));
   document.querySelectorAll(".sw").forEach((sw) => sw.classList.toggle("on", !!S[sw.dataset.key]));
@@ -227,25 +243,24 @@ async function poll() {
     posBase = M.pos || 0; posAt = performance.now();
     if (r.settings_ver !== sVer && performance.now() - editing > 800) { sVer = r.settings_ver; S = r.settings; render(); }
     $("title").textContent = M.active ? M.title : "—";
-    $("artist").textContent = M.active ? M.artist : "Lance une musique sur Spotify";
+    $("artist").textContent = M.active ? M.artist : I18N.t("start_spotify");
     $("play").innerHTML = M.playing ? PAUSE : PLAY;
-    $("latVal").textContent = "(" + (+S.lyrics_delay || 0).toFixed(2).replace(".", ",") + " s)";
-    $("deepl").placeholder = S.deepl_key ? "Clé enregistrée ✓" : "xxxxxxxx-…:fx";
+    $("latVal").textContent = "(" + I18N.num(+S.lyrics_delay || 0) + " s)";
+    $("deepl").placeholder = S.deepl_key ? I18N.t("key_saved") : "xxxxxxxx-…:fx";
     const td = r.track_delay || 0;
-    $("delayVal").textContent = (td > 0 ? "+" : "") + td.toFixed(2).replace(".", ",") + " s";
+    $("delayVal").textContent = (td > 0 ? "+" : "") + I18N.num(td) + " s";
     if (M.active && M.cover_ver !== cVer) { cVer = M.cover_ver; $("cover").src = "/api/cover?v=" + cVer; }
     $("cover").style.display = M.active ? "block" : "none"; $("noart").style.display = M.active ? "none" : "";
     $("chipAudio").classList.toggle("ok", !!r.audio_live);
-    $("chipAudio").lastChild.textContent = r.audio_live ? "Audio en direct" : "Audio simulé";
+    $("chipAudio").lastChild.textContent = I18N.t(r.audio_live ? "audio_live" : "audio_sim");
     const ly = await (await fetch("/api/lyrics")).json();
     $("chipLyr").classList.toggle("ok", ly.status === "ok");
-    const L = { done: ["ok", "Synchro apprise ✓"], processing: ["", "Apprentissage en cours…"], queued: ["", "Apprentissage en attente…"],
-      recording: ["", `Écoute en cours (${r.rec || 0} %)`], failed: ["", "Apprentissage échoué"] }[r.learn] || ["", S.learn ? "Synchro estimée" : "Apprentissage coupé"];
+    const L = { done: ["ok", I18N.t("learn_done")], processing: ["", I18N.t("learn_proc")], queued: ["", I18N.t("learn_queued")],
+      recording: ["", I18N.t("learn_rec", { n: r.rec || 0 })], failed: ["", I18N.t("learn_fail")] }[r.learn] || ["", I18N.t(S.learn ? "learn_est" : "learn_off")];
     $("chipLearn").classList.toggle("ok", L[0] === "ok"); $("chipLearn").lastChild.textContent = L[1];
-    $("trInfo").textContent = !S.translate ? "Les chansons déjà en français ne sont pas traduites." :
-      ({ loading: "Traduction en cours…", ok: "Traduction prête ✓", french: "Ce morceau est déjà en français.",
-         quota: "Quota MyMemory du jour atteint : ajoute une clé DeepL ou réessaie demain.", error: "La traduction a échoué." }[ly.tr_status] || "En attente de paroles…");
-    $("chipLyr").lastChild.textContent = { ok: "Paroles trouvées", loading: "Recherche des paroles…", none: "Pas de paroles" }[ly.status] || "Paroles";
+    $("trInfo").textContent = I18N.t(!S.translate ? "tr_idle" :
+      ({ loading: "tr_loading", ok: "tr_ok", same: "tr_same", french: "tr_same", quota: "tr_quota", error: "tr_error" }[ly.tr_status] || "tr_wait"));
+    $("chipLyr").lastChild.textContent = I18N.t({ ok: "lyr_ok", loading: "lyr_loading", none: "lyr_none" }[ly.status] || "lyr");
   } catch (_) {}
 }
 setInterval(poll, 700);
@@ -271,7 +286,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-Syne.connect(); poll(); requestAnimationFrame(frame);
+applyLang(); Syne.connect(); poll(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>

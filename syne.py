@@ -1,7 +1,8 @@
 """
-Syne Visualizer — fond d'écran musical connecté à Spotify (Windows 10/11).
+Syne Visualizer — fond d'écran musical pour Spotify, Deezer… (Windows 10/11).
 
-- Lit la musique en cours via les contrôles média de Windows (SMTC), sans compte Spotify développeur.
+- Lit la musique en cours via les contrôles média de Windows (SMTC) : Spotify en priorité, sinon Deezer
+  ou tout autre lecteur qui s'y déclare. Aucun compte ni clé d'API.
 - Capture le son du PC (WASAPI loopback) pour animer le visualiseur.
 - Récupère les paroles synchronisées sur LRCLIB.
 - Affiche le tout derrière les icônes du bureau ; réglages dans un panneau ouvert depuis la zone de notification.
@@ -29,8 +30,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 APP_NAME = "Syne Visualizer"
-ROOT = Path(__file__).resolve().parent
-WEB = ROOT / "web"
+# Version compilée (.exe PyInstaller) : les ressources sont dans le bundle, les fichiers de l'utilisateur
+# (dossier lyrics, environnement d'apprentissage) à côté de l'exe.
+FROZEN = getattr(sys, "frozen", False)
+ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
+RES = Path(getattr(sys, "_MEIPASS", ROOT))
+WEB = RES / "web"
 DATA = Path(os.environ.get("APPDATA", str(ROOT))) / "SyneVisualizer"
 DATA.mkdir(parents=True, exist_ok=True)
 SETTINGS_FILE = DATA / "settings.json"
@@ -52,6 +57,7 @@ except Exception:
 
 # --------------------------------------------------------------------------- réglages
 DEFAULTS = {
+    "lang": "en",              # en | fr : langue de l'interface (et de la traduction des paroles)
     "style": "halo",           # halo | ring | bars | mirror | blocks | wave | aurora
     "accent": "auto",          # auto | custom
     "accent_custom": "#c86bff",
@@ -133,10 +139,13 @@ SETTINGS = Settings()
 def set_autostart(on: bool):
     startup = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Startup/SyneVisualizer.vbs"
     if on:
-        pyw = Path(sys.executable).with_name("pythonw.exe")
-        exe = pyw if pyw.exists() else Path(sys.executable)
-        startup.write_text(
-            f'CreateObject("WScript.Shell").Run """{exe}"" ""{ROOT / "syne.py"}"" --silent", 0\n', "utf-8")
+        if FROZEN:
+            cmd = f'"""{sys.executable}"" --silent"'
+        else:
+            pyw = Path(sys.executable).with_name("pythonw.exe")
+            exe = pyw if pyw.exists() else Path(sys.executable)
+            cmd = f'"""{exe}"" ""{ROOT / "syne.py"}"" --silent"'
+        startup.write_text(f'CreateObject("WScript.Shell").Run {cmd}, 0\n', "utf-8")
     elif startup.exists():
         startup.unlink()
 
@@ -608,7 +617,7 @@ class Learner:
                 with open(DATA / "align.log", "a", encoding="utf-8") as lf:
                     lf.write(f"\n=== {key}\n")
                     lf.flush()
-                    r = subprocess.run([str(py), str(ROOT / "align.py"), str(job), str(out)],
+                    r = subprocess.run([str(py), str(RES / "align.py"), str(job), str(out)],
                                        stdout=lf, stderr=subprocess.STDOUT, timeout=900,
                                        creationflags=0x08000000 | 0x00004000)  # sans fenêtre, priorité basse
                 if r.returncode != 0 or not out.exists():
@@ -709,10 +718,13 @@ class Translator:
     def __init__(self):
         self.lock = threading.Lock()
         try:
-            self.cache = json.loads(self.FILE.read_text("utf-8"))
+            raw = json.loads(self.FILE.read_text("utf-8"))
         except Exception:
-            self.cache = {}
+            raw = {}
+        # clés « langue|texte » ; les anciennes entrées sans préfixe étaient des traductions françaises
+        self.cache = {k if k[:3] in ("fr|", "en|") else "fr|" + k: v for k, v in raw.items()}
         self.running = None
+        self.lang = "en"
 
     def _save(self):
         with self.lock:
@@ -726,13 +738,17 @@ class Translator:
 
     def _run(self, key, lines):
         try:
+            s, _ = SETTINGS.snapshot()
+            self.lang = lang = "fr" if s.get("lang") == "fr" else "en"
             texts = list(dict.fromkeys(l["text"] for l in lines if l["text"].strip()))
-            tr = {t: self.cache[t] for t in texts if t in self.cache}
+            tr = {t: self.cache[f"{lang}|{t}"] for t in texts if f"{lang}|{t}" in self.cache}
             todo = [t for t in texts if t not in tr]
+            if tr and not todo and not any(tr.values()):
+                LYRICS.set_translations(key, tr, "same")
+                return
             LYRICS.set_translations(key, tr, "loading" if todo else "ok")
             if not todo:
                 return
-            s, _ = SETTINGS.snapshot()
             if s.get("deepl_key"):
                 status = self._deepl(key, todo, tr, s["deepl_key"].strip())
             else:
@@ -751,24 +767,25 @@ class Translator:
             chunk = todo[i:i + 40]
             req = urllib.request.Request(
                 f"https://{host}/v2/translate", method="POST",
-                data=json.dumps({"text": chunk, "target_lang": "FR"}).encode(),
+                data=json.dumps({"text": chunk, "target_lang": "FR" if self.lang == "fr" else "EN-US"}).encode(),
                 headers={"Authorization": f"DeepL-Auth-Key {api_key}", "Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 res = json.loads(r.read().decode())["translations"]
-            if i == 0 and sum(x.get("detected_source_language") == "FR" for x in res) > len(res) / 2:
+            src = self.lang.upper()
+            if i == 0 and sum(x.get("detected_source_language") == src for x in res) > len(res) / 2:
                 for t in todo:
-                    self.cache[t] = ""
-                return "french"
+                    self.cache[f"{self.lang}|{t}"] = ""
+                return "same"
             for t, x in zip(chunk, res):
-                v = x["text"] if x.get("detected_source_language") != "FR" else ""
-                self.cache[t] = tr[t] = v
+                v = x["text"] if x.get("detected_source_language") != src else ""
+                self.cache[f"{self.lang}|{t}"] = tr[t] = v
             LYRICS.set_translations(key, tr, "loading")
         return "ok"
 
     def _mymemory(self, key, todo, tr):
         def ask(text):
             u = "https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(
-                {"q": text[:480], "langpair": "autodetect|fr"})
+                {"q": text[:480], "langpair": f"autodetect|{self.lang}"})
             try:
                 with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "SyneVisualizer/1.0"}), timeout=10) as r:
                     return json.loads(r.read().decode())
@@ -778,13 +795,13 @@ class Translator:
                 except Exception:
                     return {"responseStatus": e.code}
 
-        # détection : si les paroles sont déjà en français, on ne dépense pas le quota
+        # détection : si les paroles sont déjà dans la langue cible, on ne dépense pas le quota
         probe = ask(" ".join(sorted(todo, key=len)[-3:]))
         if "DISTINCT" in str(probe.get("responseDetails", "")).upper() or \
-                str(probe.get("responseData", {}).get("detectedLanguage", "")).lower().startswith("fr"):
+                str(probe.get("responseData", {}).get("detectedLanguage", "")).lower().startswith(self.lang):
             for t in todo:
-                self.cache[t] = ""
-            return "french"
+                self.cache[f"{self.lang}|{t}"] = ""
+            return "same"
         for n, t in enumerate(todo):
             r = ask(t)
             if r.get("quotaFinished") or r.get("responseStatus") in (429, "429"):
@@ -792,7 +809,7 @@ class Translator:
             txt = (r.get("responseData") or {}).get("translatedText") or ""
             if "MYMEMORY WARNING" in txt.upper() or "DISTINCT" in txt.upper():
                 txt = ""
-            self.cache[t] = tr[t] = txt if txt.strip().lower() != t.strip().lower() else ""
+            self.cache[f"{self.lang}|{t}"] = tr[t] = txt if txt.strip().lower() != t.strip().lower() else ""
             if n % 4 == 3:
                 LYRICS.set_translations(key, tr, "loading")
         return "ok"
@@ -898,7 +915,7 @@ class Handler(BaseHTTPRequestHandler):
             SETTINGS.update(patch)
             if "deepl_key" in patch:  # nouvelle clé : on retente ce qui n'avait pas été traduit
                 TRANSLATOR.cache = {k: v for k, v in TRANSLATOR.cache.items() if v}
-            if (patch.get("translate") or "deepl_key" in patch) and SETTINGS.snapshot()[0].get("translate"):
+            if (patch.get("translate") or "deepl_key" in patch or "lang" in patch) and SETTINGS.snapshot()[0].get("translate"):
                 LYRICS.translate_current()
             return self._json({"ok": True})
         if path == "/api/calibrate":
@@ -1075,24 +1092,27 @@ def quit_app():
 
 def make_icon():
     from PIL import Image, ImageDraw
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    S = 256
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    for i in range(12):
-        r = 30 - i
-        c = (200 - i * 6, 90 + i * 8, 255, 255)
-        d.ellipse((32 - r, 32 - r, 32 + r, 32 + r), outline=c, width=2)
-    d.ellipse((20, 20, 44, 44), fill=(15, 12, 25, 255))
-    return img
+    for i in range(48):
+        r = 124 - i
+        c = (200 - i * 2, 90 + i * 2, 255, 255)
+        d.ellipse((S / 2 - r, S / 2 - r, S / 2 + r, S / 2 + r), outline=c, width=3)
+    d.ellipse((80, 80, 176, 176), fill=(15, 12, 25, 255))
+    return img.resize((64, 64), Image.LANCZOS)
 
 
 def run_tray():
     try:
         import pystray
+        def tr(en, fr):
+            return lambda _item: fr if SETTINGS.snapshot()[0].get("lang") == "fr" else en
         menu = pystray.Menu(
-            pystray.MenuItem("Ouvrir Syne", lambda *_: show_panel(), default=True),
-            pystray.MenuItem("Replacer le fond d'écran",
+            pystray.MenuItem(tr("Open Syne", "Ouvrir Syne"), lambda *_: show_panel(), default=True),
+            pystray.MenuItem(tr("Put the wallpaper back", "Replacer le fond d'écran"),
                              lambda *_: threading.Thread(target=attach_wallpaper, daemon=True).start()),
-            pystray.MenuItem("Quitter", lambda *_: quit_app()),
+            pystray.MenuItem(tr("Quit", "Quitter"), lambda *_: quit_app()),
         )
         icon = pystray.Icon("syne", make_icon(), APP_NAME, menu)
         APP["tray"] = icon
@@ -1201,4 +1221,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--make-icon" in sys.argv:  # utilisé par builder.bat
+        out = sys.argv[sys.argv.index("--make-icon") + 1]
+        make_icon().resize((256, 256)).save(out, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+        sys.exit(0)
     main()
