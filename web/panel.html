@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Syne Visualizer</title>
+<style>
+  :root { --c1: hsl(290,95%,64%); --c2: hsl(332,95%,68%); --bg: #0b0a12; --card: rgba(255,255,255,.035);
+    --line: rgba(255,255,255,.07); --mute: rgba(255,255,255,.5); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: #fff; user-select: none;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 13px; }
+  #glow { position: fixed; inset: -20%; background-size: cover; background-position: center; filter: blur(90px) saturate(1.4);
+    opacity: .22; transition: opacity 1s; pointer-events: none; }
+  .app { position: relative; display: grid; grid-template-rows: 46px 1fr; height: 100%; }
+
+  /* barre de titre */
+  .bar { display: flex; align-items: center; padding: 0 8px 0 18px; border-bottom: 1px solid var(--line); }
+  .brand { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 800; font-size: 15px; letter-spacing: .02em; flex: 1; }
+  .brand b { background: linear-gradient(90deg, var(--c1), var(--c2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand span { color: var(--mute); font-weight: 500; margin-left: 4px; }
+  .winbtn { width: 38px; height: 30px; border: 0; background: none; color: rgba(255,255,255,.6); border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
+  .winbtn:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .winbtn.close:hover { background: #e5484d; }
+
+  .main { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+
+  /* lecture */
+  .now { padding: 22px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 16px; }
+  .art { width: 256px; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #16141f;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5), 0 0 0 1px var(--line); display: grid; place-items: center; color: var(--mute); }
+  .art img { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .meta .t { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .a { color: var(--mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prog { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; gap: 8px; font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .prog span:last-child { text-align: right; }
+  .track { height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); cursor: pointer; position: relative; }
+  .fill { height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--c1), var(--c2)); }
+  .ctrl { display: flex; justify-content: center; align-items: center; gap: 18px; }
+  .ib { border: 0; background: none; color: rgba(255,255,255,.75); cursor: pointer; display: grid; place-items: center; border-radius: 50%; width: 38px; height: 38px; }
+  .ib:hover { color: #fff; background: rgba(255,255,255,.07); }
+  .play { width: 52px; height: 52px; background: #fff; color: #0b0a12; }
+  .play:hover { background: #fff; transform: scale(1.05); color: #0b0a12; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+  .chip { padding: 5px 10px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--mute); font-size: 11.5px; display: flex; gap: 6px; align-items: center; }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: #555; }
+  .chip.ok i { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+
+  /* réglages */
+  .settings { overflow-y: auto; padding: 22px 26px 30px; }
+  .settings::-webkit-scrollbar { width: 8px; } .settings::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 8px; }
+  h3 { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.45); margin: 22px 0 4px; }
+  h3:first-child { margin-top: 0; }
+  .hint { color: rgba(255,255,255,.4); font-size: 12px; margin-bottom: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px; cursor: pointer; transition: border-color .2s, background .2s, transform .15s; }
+  .tile:hover { background: rgba(255,255,255,.06); transform: translateY(-1px); }
+  .tile.sel { border-color: var(--c1); box-shadow: 0 0 0 1px var(--c1), 0 0 24px -6px var(--c1); }
+  .tile canvas { width: 100%; height: 74px; display: block; border-radius: 9px; background: rgba(0,0,0,.3); }
+  .tile .n { font-size: 12px; font-weight: 600; margin: 7px 2px 1px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 14px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; }
+  .row label { color: rgba(255,255,255,.85); }
+  .seg { display: flex; background: rgba(0,0,0,.35); border-radius: 9px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: none; color: var(--mute); padding: 6px 12px; border-radius: 7px; cursor: pointer; font: inherit; }
+  .seg button.on { background: rgba(255,255,255,.12); color: #fff; }
+  input[type=range] { -webkit-appearance: none; width: 220px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.14); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.1); cursor: pointer; }
+  .sw { position: relative; width: 40px; height: 23px; border-radius: 23px; background: rgba(255,255,255,.14); cursor: pointer; transition: background .2s; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .sw.on { background: linear-gradient(90deg, var(--c1), var(--c2)); }
+  .sw.on::after { transform: translateX(17px); }
+  .btn { white-space: nowrap; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: #fff; padding: 7px 14px; border-radius: 9px; cursor: pointer; font: inherit; }
+  .btn:hover { background: rgba(255,255,255,.12); }
+  .btn.danger:hover { background: #e5484d; border-color: #e5484d; }
+  .right { display: flex; gap: 8px; align-items: center; }
+  .field { background: rgba(0,0,0,.35); border: 1px solid var(--line); color: #fff; border-radius: 9px; padding: 7px 10px; font: inherit; width: 170px; outline: none; }
+  .field:focus { border-color: var(--c1); }
+  .sub { font-size: 11.5px; color: rgba(255,255,255,.4); margin-top: 3px; }
+  .val { min-width: 62px; text-align: center; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.85); }
+  input[type=color] { width: 34px; height: 28px; border: 0; padding: 0; background: none; cursor: pointer; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color]::-webkit-color-swatch { border-radius: 7px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div id="glow"></div>
+<div class="app">
+  <div class="bar pywebview-drag-region">
+    <div class="brand"><b>SYNE</b><span>Visualizer</span></div>
+    <button class="winbtn" onclick="post('/api/minimize')" title="Réduire"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor" stroke-width="1.3"/></svg></button>
+    <button class="winbtn close" onclick="post('/api/hide')" title="Fermer (Syne reste actif)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg></button>
+  </div>
+  <div class="main">
+    <aside class="now">
+      <div class="art"><img id="cover" alt=""><span id="noart">Rien ne joue</span></div>
+      <div class="meta"><div class="t" id="title">—</div><div class="a" id="artist">Lance une musique sur Spotify</div></div>
+      <div class="prog"><span id="t0">0:00</span><div class="track" id="track"><div class="fill" id="fill"></div></div><span id="t1">0:00</span></div>
+      <div class="ctrl">
+        <button class="ib" onclick="cmd('prev')" title="Précédent"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="ib play" id="play" onclick="cmd('toggle')" title="Lecture / pause"></button>
+        <button class="ib" onclick="cmd('next')" title="Suivant"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+      <div class="chips"><div class="chip" id="chipAudio"><i></i>Audio</div><div class="chip" id="chipLyr"><i></i>Paroles</div><div class="chip" id="chipLearn"><i></i>Synchro</div></div>
+    </aside>
+
+    <section class="settings">
+      <h3>Style</h3>
+      <div class="hint">Choisis un look. Chaque tuile réagit à ce qui joue en ce moment.</div>
+      <div class="tiles" id="tiles"></div>
+
+      <h3>Placement</h3>
+      <div class="row"><label>Position du visualiseur</label>
+        <div class="seg" data-key="viz_pos"><button data-v="left">Gauche</button><button data-v="center">Centre</button><button data-v="right">Droite</button></div></div>
+      <div class="row"><label>Taille</label><input type="range" min="0.6" max="1.6" step="0.05" data-key="viz_size"></div>
+      <div class="row"><label>Titre et progression sous la pochette</label><div class="sw" data-key="show_info"></div></div>
+
+      <h3>Paroles</h3>
+      <div class="row"><label>Afficher les paroles synchronisées</label><div class="sw" data-key="lyrics"></div></div>
+      <div class="row"><label>Emplacement</label>
+        <div class="seg" data-key="lyrics_pos"><button data-v="auto">Auto</button><button data-v="left">Gauche</button><button data-v="right">Droite</button><button data-v="bottom">Bas</button></div></div>
+      <div class="row"><label>Remplissage mot par mot en dégradé<div class="sub">Les mots s'allument au fil de la ligne, aux couleurs de la pochette.</div></label><div class="sw" data-key="karaoke"></div></div>
+      <div class="row"><label>Taille du texte</label><input type="range" min="0.6" max="1.5" step="0.05" data-key="lyrics_size"></div>
+      <div class="row"><label>Apprendre la synchro exacte de chaque morceau<div class="sub">À la première écoute, Syne enregistre le son et cale chaque mot sur la voix. Dès l'écoute suivante, c'est parfait. Rien n'est gardé à part le minutage.</div></label><div class="sw" data-key="learn"></div></div>
+      <div class="row"><label>Latence de ta sortie audio<div class="sub">Voicemeeter, casque Bluetooth… Si les paroles arrivent toujours trop tôt, monte ce réglage. <span id="latVal"></span></div></label>
+        <input type="range" min="0" max="1.5" step="0.05" data-key="lyrics_delay"></div>
+      <div class="row"><label>Calage automatique<div class="sub">Pendant l'écoute, appuie sur <b>Ctrl+Alt+S</b> pile quand tu entends une ligne commencer : le morceau se recale dessus.</div></label>
+        <button class="btn" onclick="post('/api/calibrate').then(poll)">Caler maintenant</button></div>
+      <div class="row"><label>Réglage fin pour ce morceau<div class="sub">Ctrl+Alt+Page préc./suiv. (ou pavé num. − / +), Ctrl+Alt+0 (pavé) pour revenir</div></label>
+        <div class="right"><button class="btn" onclick="nudge(-0.25)">Plus tôt</button><span class="val" id="delayVal">0,00 s</span>
+        <button class="btn" onclick="nudge(0.25)">Plus tard</button><button class="btn" onclick="nudge(null)" title="Revenir à l'origine">↺</button></div></div>
+      <div class="row"><label>Paroles introuvables ?<div class="sub">Dépose un fichier « Artiste - Titre.lrc » dans le dossier, puis recharge.</div></label>
+        <div class="right"><button class="btn" onclick="post('/api/lyrics/folder')">Ouvrir le dossier</button><button class="btn" onclick="post('/api/lyrics/reload')">Recharger</button></div></div>
+
+      <h3>Traduction</h3>
+      <div class="row"><label>Traduire en français sous chaque ligne<div class="sub" id="trInfo">Les chansons déjà en français ne sont pas traduites.</div></label><div class="sw" data-key="translate"></div></div>
+      <div class="row"><label>Clé DeepL (facultatif)<div class="sub">Sans clé : MyMemory, environ 2-3 chansons par jour. Avec une clé DeepL API Free : meilleure qualité, 500 000 caractères par mois.</div></label>
+        <div class="right"><input type="password" id="deepl" placeholder="xxxxxxxx-…:fx" class="field"><button class="btn" onclick="post('/api/settings',{deepl_key:document.getElementById('deepl').value.trim()}).then(()=>{document.getElementById('deepl').value='';poll()})">Enregistrer</button></div></div>
+
+      <h3>Couleur</h3>
+      <div class="row"><label>Teinte du visualiseur</label>
+        <div class="right"><div class="seg" data-key="accent"><button data-v="auto">Selon la pochette</button><button data-v="custom">Perso</button></div>
+        <input type="color" id="color"></div></div>
+
+      <h3>Fond</h3>
+      <div class="row"><label>Fond d'écran</label>
+        <div class="right"><div class="seg" data-key="bg"><button data-v="cover">Pochette floutée</button><button data-v="custom">Image perso</button><button data-v="black">Noir</button></div></div></div>
+      <div class="row"><label>Ton image (jpg, png, gif, webp)</label>
+        <div class="right"><button class="btn" onclick="document.getElementById('file').click()">Choisir une image…</button>
+        <input type="file" id="file" accept="image/*" hidden></div></div>
+      <div class="row"><label>Assombrir le fond</label><input type="range" min="0" max="0.85" step="0.05" data-key="dim"></div>
+
+      <h3>Réactivité</h3>
+      <div class="row"><label>Sensibilité du visualiseur</label><input type="range" min="0.5" max="2" step="0.05" data-key="sensitivity"></div>
+
+      <h3>Système</h3>
+      <div class="row"><label>Lancer Syne au démarrage de Windows</label><div class="sw" data-key="autostart"></div></div>
+      <div class="row"><label>Le fond d'écran a disparu ?</label><button class="btn" onclick="post('/api/reattach')">Replacer le fond d'écran</button></div>
+      <div class="row"><label>Fermer complètement Syne</label><button class="btn danger" onclick="post('/api/quit')">Quitter</button></div>
+    </section>
+  </div>
+</div>
+
+<script src="/viz.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const PLAY = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const PAUSE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
+let S = {}, M = {}, sVer = -1, cVer = -1, coverHue = null, pal = Syne.palette(null), posBase = 0, posAt = 0, editing = 0;
+
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+const cmd = (name, value) => post("/api/cmd", { name, value }).then(() => setTimeout(poll, 250));
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const curPos = () => posBase + (M.playing ? (performance.now() - posAt) / 1000 : 0);
+
+function set(key, v) {
+  S[key] = v; editing = performance.now(); render(); post("/api/settings", { [key]: v });
+}
+
+/* tuiles */
+const tiles = Syne.STYLES.map((st) => {
+  const el = document.createElement("div"); el.className = "tile";
+  el.innerHTML = `<canvas></canvas><div class="n">${st.name}</div>`;
+  el.onclick = () => set("style", st.id);
+  $("tiles").appendChild(el);
+  return { st, el, cv: el.querySelector("canvas") };
+});
+
+/* contrôles génériques */
+document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) =>
+  b.onclick = () => set(seg.dataset.key, b.dataset.v)));
+document.querySelectorAll(".sw").forEach((sw) => sw.onclick = () => set(sw.dataset.key, !S[sw.dataset.key]));
+document.querySelectorAll("input[type=range]").forEach((r) => r.oninput = () => set(r.dataset.key, +r.value));
+$("color").oninput = (e) => { S.accent = "custom"; set("accent_custom", e.target.value); post("/api/settings", { accent: "custom" }); };
+$("file").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  await fetch("/api/background", { method: "POST", headers: { "Content-Type": f.type || "image/jpeg" }, body: f });
+  e.target.value = ""; poll();
+};
+$("track").onclick = (e) => {
+  if (!M.dur) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  cmd("seek", ((e.clientX - r.left) / r.width) * M.dur);
+};
+
+const nudge = (delta) => post("/api/delay", { delta }).then(poll);
+function render() {
+  document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) =>
+    b.classList.toggle("on", String(S[seg.dataset.key]) === b.dataset.v)));
+  document.querySelectorAll(".sw").forEach((sw) => sw.classList.toggle("on", !!S[sw.dataset.key]));
+  document.querySelectorAll("input[type=range]").forEach((r) => { if (document.activeElement !== r) r.value = S[r.dataset.key]; });
+  $("color").value = S.accent_custom || "#c86bff";
+  tiles.forEach((t) => t.el.classList.toggle("sel", t.st.id === S.style));
+  const h = S.accent === "custom" ? Syne.hexToHue(S.accent_custom || "#c86bff") : coverHue;
+  pal = Syne.palette(h);
+  document.documentElement.style.setProperty("--c1", pal.c1);
+  document.documentElement.style.setProperty("--c2", pal.c2);
+  Syne.audio.sens = +S.sensitivity || 1;
+}
+
+$("cover").onload = () => { coverHue = Syne.accentFrom($("cover")); $("glow").style.backgroundImage = `url(${$("cover").src})`; render(); };
+
+async function poll() {
+  try {
+    const r = await (await fetch("/api/state")).json();
+    M = r.media || {};
+    Syne.audio.playing = !!M.playing;
+    posBase = M.pos || 0; posAt = performance.now();
+    if (r.settings_ver !== sVer && performance.now() - editing > 800) { sVer = r.settings_ver; S = r.settings; render(); }
+    $("title").textContent = M.active ? M.title : "—";
+    $("artist").textContent = M.active ? M.artist : "Lance une musique sur Spotify";
+    $("play").innerHTML = M.playing ? PAUSE : PLAY;
+    $("latVal").textContent = "(" + (+S.lyrics_delay || 0).toFixed(2).replace(".", ",") + " s)";
+    $("deepl").placeholder = S.deepl_key ? "Clé enregistrée ✓" : "xxxxxxxx-…:fx";
+    const td = r.track_delay || 0;
+    $("delayVal").textContent = (td > 0 ? "+" : "") + td.toFixed(2).replace(".", ",") + " s";
+    if (M.active && M.cover_ver !== cVer) { cVer = M.cover_ver; $("cover").src = "/api/cover?v=" + cVer; }
+    $("cover").style.display = M.active ? "block" : "none"; $("noart").style.display = M.active ? "none" : "";
+    $("chipAudio").classList.toggle("ok", !!r.audio_live);
+    $("chipAudio").lastChild.textContent = r.audio_live ? "Audio en direct" : "Audio simulé";
+    const ly = await (await fetch("/api/lyrics")).json();
+    $("chipLyr").classList.toggle("ok", ly.status === "ok");
+    const L = { done: ["ok", "Synchro apprise ✓"], processing: ["", "Apprentissage en cours…"], queued: ["", "Apprentissage en attente…"],
+      recording: ["", `Écoute en cours (${r.rec || 0} %)`], failed: ["", "Apprentissage échoué"] }[r.learn] || ["", S.learn ? "Synchro estimée" : "Apprentissage coupé"];
+    $("chipLearn").classList.toggle("ok", L[0] === "ok"); $("chipLearn").lastChild.textContent = L[1];
+    $("trInfo").textContent = !S.translate ? "Les chansons déjà en français ne sont pas traduites." :
+      ({ loading: "Traduction en cours…", ok: "Traduction prête ✓", french: "Ce morceau est déjà en français.",
+         quota: "Quota MyMemory du jour atteint : ajoute une clé DeepL ou réessaie demain.", error: "La traduction a échoué." }[ly.tr_status] || "En attente de paroles…");
+    $("chipLyr").lastChild.textContent = { ok: "Paroles trouvées", loading: "Recherche des paroles…", none: "Pas de paroles" }[ly.status] || "Paroles";
+  } catch (_) {}
+}
+setInterval(poll, 700);
+
+function frame(now) {
+  const t = now / 1000;
+  Syne.step(t);
+  for (const { st, cv } of tiles) {
+    const d = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * d) { cv.width = w * d; cv.height = h * d; }
+    const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+    if (st.round) {
+      const r = h * 0.2;
+      Syne.draw(c, st.id, { cx: w / 2, cy: h / 2, r, pal, t });
+      c.fillStyle = "#1a1724"; c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2); c.fill();
+    } else {
+      Syne.draw(c, st.id, { band: { x: 10, y: 10, w: w - 20, h: h - 20 }, pal, t, r: 20 });
+    }
+  }
+  const pos = curPos(), dur = M.dur || 0;
+  $("fill").style.width = dur ? Math.min(100, pos / dur * 100) + "%" : "0%";
+  $("t0").textContent = fmt(pos); $("t1").textContent = fmt(dur);
+  requestAnimationFrame(frame);
+}
+
+Syne.connect(); poll(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

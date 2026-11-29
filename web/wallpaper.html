@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Syne Visualizer — fond d'écran</title>
+<style>
+  :root { --c1: hsl(290,95%,64%); --c2: hsl(332,95%,68%); --dim: .45; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05040a; cursor: default;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #fff; user-select: none; }
+  .layer { position: fixed; inset: 0; }
+  #bg-cover, #bg-custom { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
+  #bg-cover { filter: blur(80px) saturate(1.5) brightness(.75); transform: scale(1.35); }
+  #bg-black { background: radial-gradient(120% 90% at 50% 40%, #15101f 0%, #07060c 55%, #030306 100%); opacity: 0; transition: opacity 1s; }
+  .show { opacity: 1 !important; }
+  #dim { background:
+      radial-gradient(90% 70% at 50% 45%, rgba(0,0,0,0) 0%, rgba(0,0,0,.55) 100%),
+      rgba(0,0,0,var(--dim)); }
+  canvas#viz { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  #disc { position: fixed; border-radius: 50%; overflow: hidden; background: #111;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.6);
+    transition: border-radius .5s ease, width .5s, height .5s, left .5s, top .5s, opacity .6s; opacity: 0; }
+  #disc.square { border-radius: 18px; }
+  #disc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  #info { position: fixed; transform: translateX(-50%); text-align: center; width: 460px; opacity: 0;
+    transition: opacity .6s, left .5s, top .5s; }
+  #title { font-size: 22px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+  #artist { font-size: 15px; color: rgba(255,255,255,.62); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prog { display: flex; align-items: center; gap: 12px; margin: 14px auto 0; width: 360px;
+    font-size: 11.5px; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }
+  .track { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--c1), var(--c2)); }
+
+  #lyrics { position: fixed; display: flex; flex-direction: column; justify-content: center; gap: .35em;
+    transition: opacity .6s, left .5s, top .5s, width .5s; opacity: 0; pointer-events: none; }
+  #lyrics .ln { font-weight: 900; text-transform: uppercase; line-height: .98; letter-spacing: -.015em;
+    text-wrap: balance; text-shadow: 0 4px 40px rgba(0,0,0,.45); }
+  #lyrics .prev, #lyrics .next { font-size: .42em; font-weight: 800; color: rgba(255,255,255,.28); }
+  #lyrics .prev { color: rgba(255,255,255,.18); }
+  #lyrics .cur { animation: rise .45s cubic-bezier(.2,.8,.2,1); }
+  #lyrics .w { color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.35); transition: color .25s, -webkit-text-stroke-color .25s; }
+  #lyrics .w.on { color: #fff; -webkit-text-stroke-color: transparent; }
+  #lyrics .w.hot { background: linear-gradient(90deg, var(--c1), var(--c2)); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke-color: transparent; }
+  #lyrics .tr { font-size: .36em; font-weight: 600; font-style: italic; color: rgba(255,255,255,.62); line-height: 1.2;
+    text-transform: none; letter-spacing: 0; animation: rise .5s cubic-bezier(.2,.8,.2,1); }
+  #lyrics.right { text-align: right; align-items: flex-end; }
+  #lyrics.bottom { text-align: center; align-items: center; }
+  @keyframes rise { from { opacity: 0; transform: translateY(.35em); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+  #toast { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%) translateY(10px); padding: 10px 18px; border-radius: 99px;
+    background: rgba(15,12,22,.75); border: 1px solid rgba(255,255,255,.1); font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .25s, transform .25s; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  #idle { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; opacity: 0; transition: opacity .8s; }
+  #idle .mark { font-size: 88px; font-weight: 900; letter-spacing: .18em; padding-left: .18em;
+    background: linear-gradient(90deg, var(--c1), var(--c2)); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: .85; }
+  #idle .sub { margin-top: 6px; font-size: 15px; color: rgba(255,255,255,.4); letter-spacing: .04em; }
+</style>
+</head>
+<body>
+  <div class="layer"><div id="bg-black" class="layer"></div><img id="bg-cover" alt=""><img id="bg-custom" class="layer" alt=""></div>
+  <div id="dim" class="layer"></div>
+  <canvas id="viz"></canvas>
+  <div id="lyrics"></div>
+  <div id="disc"><img id="cover" alt=""></div>
+  <div id="info">
+    <div id="title"></div><div id="artist"></div>
+    <div class="prog"><span id="t0">0:00</span><div class="track"><div class="fill" id="fill"></div></div><span id="t1">0:00</span></div>
+  </div>
+  <div id="toast"></div>
+  <div id="idle"><div class="mark">SYNE</div><div class="sub">En attente de Spotify…</div></div>
+
+<script src="/viz.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const cv = $("viz"), ctx = cv.getContext("2d");
+let S = {}, M = { active: false }, settingsVer = -1, coverVer = -1, lyricsVer = -1, bgVer = "";
+let lines = [], trMap = {}, lyricStatus = "idle", lastIdx = -2, coverHue = null, pal = Syne.palette(null);
+let posBase = 0, posAt = performance.now(), L = {}, delay = 0, trackDelay = null, toastT = 0;
+
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const curPos = () => posBase + (M.playing ? (performance.now() - posAt) / 1000 : 0);
+
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  cv.width = innerWidth * d; cv.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  layout();
+}
+addEventListener("resize", resize);
+
+function applyPalette() {
+  const h = S.accent === "custom" ? Syne.hexToHue(S.accent_custom || "#c86bff") : coverHue;
+  pal = Syne.palette(h);
+  document.documentElement.style.setProperty("--c1", pal.c1);
+  document.documentElement.style.setProperty("--c2", pal.c2);
+}
+
+function layout() {
+  const W = innerWidth, H = innerHeight, size = +S.viz_size || 1;
+  const round = (Syne.STYLES.find(s => s.id === S.style) || {}).round;
+  const cx = W * ({ left: .3, center: .5, right: .7 }[S.viz_pos] || .5), cy = H * .45;
+  const r = Math.min(W, H) * .12 * size;
+  const disc = $("disc"), info = $("info");
+  let infoTop;
+  if (round) {
+    disc.classList.remove("square");
+    Object.assign(disc.style, { width: r * 2 + "px", height: r * 2 + "px", left: cx - r + "px", top: cy - r + "px" });
+    L = { cx, cy, r, band: null };
+    infoTop = cy + r * 2.15;
+  } else {
+    const side = r * 1.55, top = cy - r * 1.25;
+    disc.classList.add("square");
+    Object.assign(disc.style, { width: side + "px", height: side + "px", left: cx - side / 2 + "px", top: top + "px" });
+    const bw = Math.min(W * .46, r * 6.2) * 1, bh = r * 1.25;
+    L = { cx, cy, r, band: { x: cx - bw / 2, y: top + side + r * .25, w: bw, h: bh } };
+    infoTop = L.band.y + bh + r * .3;
+  }
+  Object.assign(info.style, { left: cx + "px", top: infoTop + "px" });
+
+  // paroles
+  const ly = $("lyrics"), lsz = +S.lyrics_size || 1;
+  let lp = S.lyrics_pos || "auto";
+  if (lp === "auto") lp = S.viz_pos === "left" ? "right" : "left";
+  ly.className = lp;
+  const margin = W * .06, reach = round ? r * 2.05 : Math.max(r * 3.4, (L.band ? L.band.w / 2 : 0) + 30);
+  if (lp === "bottom") {
+    Object.assign(ly.style, { left: W * .15 + "px", width: W * .7 + "px", top: H * .76 + "px", height: H * .2 + "px",
+      fontSize: Math.min(64, W * .03) * lsz + "px" });
+  } else {
+    const avail = lp === "left" ? cx - reach - margin : W - (cx + reach) - margin;
+    const width = Math.max(W * .2, avail);
+    Object.assign(ly.style, { width: width + "px", top: H * .12 + "px", height: H * .66 + "px",
+      left: (lp === "left" ? margin : W - margin - width) + "px",
+      fontSize: Math.min(96, Math.max(34, width * .105)) * lsz + "px" });
+  }
+}
+
+function applySettings() {
+  document.documentElement.style.setProperty("--dim", S.dim ?? .45);
+  Syne.audio.sens = +S.sensitivity || 1;
+  const bgKey = S.bg + "|" + S.bg_ext + "|" + settingsVer;
+  $("bg-black").classList.toggle("show", S.bg === "black" || (S.bg === "cover" && !M.active));
+  $("bg-cover").classList.toggle("show", S.bg === "cover" && M.active);
+  if (S.bg === "custom") {
+    if (bgVer !== bgKey) { bgVer = bgKey; $("bg-custom").src = "/api/background?v=" + Date.now(); }
+    $("bg-custom").classList.add("show");
+  } else $("bg-custom").classList.remove("show");
+  $("info").style.display = S.show_info ? "" : "none";
+  applyPalette(); layout(); lastIdx = -2;
+}
+
+$("cover").onload = () => {
+  $("bg-cover").src = $("cover").src;
+  coverHue = Syne.accentFrom($("cover")); applyPalette();
+};
+
+async function poll() {
+  try {
+    const r = await (await fetch("/api/state")).json();
+    const prevActive = M.active;
+    M = r.media || { active: false };
+    Syne.audio.playing = !!M.playing;
+    if (M.active) {
+      const target = M.pos + (M.playing ? Math.max(0, Math.min(2, Date.now() / 1000 - (M.at || Date.now() / 1000))) : 0); // compense le trajet de la requête
+      const p = curPos(), diff = target - p;
+      if (Math.abs(diff) > 0.6 || !M.playing) { posBase = target; }  // saut réel (seek, pause, nouveau titre)
+      else { posBase = p + diff * 0.5; }                              // petit écart : on corrige en douceur
+      posAt = performance.now();
+      $("title").textContent = M.title; $("artist").textContent = M.artist;
+      if (M.cover_ver !== coverVer) { coverVer = M.cover_ver; $("cover").src = "/api/cover?v=" + coverVer; }
+    }
+    delay = r.delay || 0;
+    if (trackDelay !== null && r.track_delay !== trackDelay && M.key === lastKey) toast(r.track_delay);
+    trackDelay = r.track_delay; lastKey = M.key;
+    if (r.settings_ver !== settingsVer || prevActive !== M.active) { S = r.settings; settingsVer = r.settings_ver; applySettings(); }
+    if (r.lyrics_ver !== lyricsVer) {
+      lyricsVer = r.lyrics_ver;
+      const d = await (await fetch("/api/lyrics")).json();
+      const nl = d.lines || [];
+      const same = d.status === lyricStatus && nl.length === lines.length && (nl[0] || {}).t === (lines[0] || {}).t;
+      const ct = lastIdx >= 0 && lines[lastIdx] ? lines[lastIdx].text : null;
+      const trChanged = ct && (trMap[ct] || "") !== ((d.tr || {})[ct] || "");
+      lines = nl; trMap = d.tr || {}; lyricStatus = d.status;
+      if (!same || trChanged) lastIdx = -2; // ne relance pas l'animation à chaque lot de traductions
+    }
+  } catch (_) {}
+  setTimeout(poll, 400);
+}
+
+function renderLyrics(pos) {
+  const ly = $("lyrics");
+  const visible = S.lyrics && M.active && lyricStatus === "ok" && lines.length;
+  ly.style.opacity = visible ? 1 : 0;
+  if (!visible) return;
+  const t = pos - delay;
+  let i = -1;
+  for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
+  if (i !== lastIdx) {
+    lastIdx = i;
+    const prev = i > 0 ? lines[i - 1].text : "", next = lines[i + 1] ? lines[i + 1].text : "";
+    const cur = i >= 0 ? (lines[i].text || "♪") : "";
+    const words = cur.split(/\s+/).filter(Boolean);
+    const tr = S.translate && i >= 0 ? (trMap[lines[i].text] || "") : "";
+    const timed = i >= 0 && (lines[i].words || (S.karaoke !== false && estimate(i)));
+    ly.innerHTML =
+      `<div class="ln prev">${esc(prev)}</div>` +
+      `<div class="ln cur">${(timed ? timed.map(w => w.w) : words).map(w => `<span class="w${timed ? "" : " on"}">${esc(w)}</span>`).join(" ")}</div>` +
+      (tr ? `<div class="tr">${esc(tr)}</div>` : "") +
+      `<div class="ln next">${esc(next)}</div>`;
+  }
+  const wt = i >= 0 && (lines[i].words || (S.karaoke !== false && estimate(i)));
+  if (wt) { // minutage réel (LRC enrichi) ou estimé d'après la longueur des mots
+    const ws = ly.querySelectorAll(".cur .w");
+    ws.forEach((el, k) => {
+      const on = wt[k] && t >= wt[k].t, last = on && (!wt[k + 1] || t < wt[k + 1].t);
+      el.classList.toggle("on", on && !last); el.classList.toggle("hot", !!last);
+    });
+  }
+}
+const estCache = new Map();
+function estimate(i) { // répartit la ligne sur sa durée, chaque mot au prorata de sa longueur
+  const key = i + "|" + lines.length + "|" + lines[i].t;
+  if (estCache.has(key)) return estCache.get(key);
+  const words = (lines[i].text || "").split(/\s+/).filter(Boolean);
+  if (!words.length) return null;
+  const start = lines[i].t, next = lines[i + 1] ? lines[i + 1].t : start + 4;
+  const chars = words.reduce((a, w) => a + w.length + 1, 0);
+  // on chante rarement jusqu'au tout début de la ligne suivante : ~0,16 s par caractère max, 90 % de l'écart
+  const span = Math.max(0.5, Math.min((next - start) * 0.9, chars * 0.16, 8));
+  let acc = 0;
+  const out = words.map(w => { const t = start + span * (acc / chars); acc += w.length + 1; return { t, w }; });
+  estCache.set(key, out); return out;
+}
+let lastKey = null;
+function toast(v) {
+  const el = $("toast");
+  el.textContent = typeof v === "string" ? v : Math.abs(v) < 0.005 ? "Synchro des paroles : d'origine"
+    : `Paroles ${v > 0 ? "retardées" : "avancées"} de ${Math.abs(v).toFixed(2).replace(".", ",")} s`;
+  el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 1600);
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function frame(now) {
+  const t = now / 1000;
+  Syne.step(t);
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  const active = M.active;
+  $("idle").style.opacity = active ? 0 : 1;
+  $("disc").style.opacity = active ? 1 : 0;
+  $("info").style.opacity = active ? 1 : 0;
+  if (active) {
+    Syne.draw(ctx, S.style || "halo", { ...L, pal, t });
+    const s = 1 + Syne.audio.bass * 0.05;
+    $("disc").style.transform = `scale(${s})`;
+    const pos = curPos(), dur = M.dur || 0;
+    $("fill").style.width = dur ? Math.min(100, pos / dur * 100) + "%" : "0%";
+    $("t0").textContent = fmt(pos); $("t1").textContent = fmt(dur);
+    renderLyrics(pos);
+  }
+  requestAnimationFrame(frame);
+}
+
+resize(); Syne.connect(); poll(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

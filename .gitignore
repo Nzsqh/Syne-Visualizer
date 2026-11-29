@@ -1,0 +1,10 @@
+# environnement d'apprentissage (PyTorch)
+.learn-env/
+__pycache__/
+*.pyc
+# paroles perso de l'utilisateur
+lyrics/*
+!lyrics/.gitkeep
+# divers
+*.log
+_*.py
